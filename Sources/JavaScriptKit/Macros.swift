@@ -176,6 +176,7 @@ public macro JS(
     identityMode: Bool = false
 ) = Builtin.ExternalMacro
 
+#if BridgeJSMacros
 /// A macro that generates a Swift getter that reads a value from JavaScript.
 ///
 /// This macro is used by BridgeJS-generated Swift declarations.
@@ -273,3 +274,4 @@ public macro JSFunction(jsName: JSName? = nil, from: JSImportFrom? = nil) =
 @attached(extension, conformances: _JSBridgedClass)
 public macro JSClass(jsName: JSName? = nil, from: JSImportFrom? = nil) =
     #externalMacro(module: "BridgeJSMacros", type: "JSClassMacro")
+#endif

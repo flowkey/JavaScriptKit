@@ -15,6 +15,15 @@ let tracingTrait = Trait(
     enabledTraits: []
 )
 
+let bridgeJSMacrosTrait = Trait(
+    name: "BridgeJSMacros",
+    description: """
+        Provide the @JSGetter, @JSSetter, @JSFunction and @JSClass macros used by BridgeJS-generated code. \
+        Their plugin builds swift-syntax for the host; a package that uses none of them can turn this off.
+        """,
+    enabledTraits: []
+)
+
 let testingLinkerFlags: [LinkerSetting] = [
     .unsafeFlags(
         [
@@ -46,14 +55,17 @@ let package = Package(
         .plugin(name: "BridgeJS", targets: ["BridgeJS"]),
         .plugin(name: "BridgeJSCommandPlugin", targets: ["BridgeJSCommandPlugin"]),
     ],
-    traits: [tracingTrait],
+    traits: [tracingTrait, bridgeJSMacrosTrait, .default(enabledTraits: [bridgeJSMacrosTrait.name])],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-syntax", "600.0.0"..<"604.0.0")
     ],
     targets: [
         .target(
             name: "JavaScriptKit",
-            dependencies: ["_CJavaScriptKit", "BridgeJSMacros"],
+            dependencies: [
+                "_CJavaScriptKit",
+                .target(name: "BridgeJSMacros", condition: .when(traits: [bridgeJSMacrosTrait.name])),
+            ],
             exclude: useLegacyResourceBundling ? [] : ["Runtime"],
             resources: useLegacyResourceBundling ? [.copy("Runtime")] : [],
             cSettings: shouldBuildForEmbedded
