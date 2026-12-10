@@ -104,8 +104,9 @@ extension JavaScriptEventLoop: ExecutorFactory {
     }
 
     #if $Embedded
-    // A `static let` would not do: an optimized build can inline `mainExecutor` into another module, which
-    // then makes its own static copy of the object, with an identity the hook doesn't know.
+    // Not a `static let`: an optimized Embedded build turns that into a statically initialized object in
+    // this module, while a module that inlines `mainExecutor` initializes the global lazily, with an object
+    // of its own. The main actor would then get a different executor from the one the hook compares against.
     private nonisolated(unsafe) static var mainCurrentThread: CurrentThread?
 
     /// Embedded Swift's runtime counts only the generic executor as the main executor. Without the hook,
