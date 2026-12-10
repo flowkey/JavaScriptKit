@@ -9,6 +9,7 @@
 #else
 import _Concurrency
 #endif  // #if compiler(>=6.4) || (swift(>=6.3) && arch(wasm32))
+import _CJavaScriptEventLoop
 import _CJavaScriptKit
 
 #if compiler(>=6.4) || (swift(>=6.3) && arch(wasm32))
@@ -102,9 +103,42 @@ extension JavaScriptEventLoop: ExecutorFactory {
         }
     }
 
+    #if $Embedded
+    // A `static let` would not do: an optimized build can inline `mainExecutor` into another module, which
+    // then makes its own static copy of the object, with an identity the hook doesn't know.
+    private nonisolated(unsafe) static var mainCurrentThread: CurrentThread?
+
+    /// Embedded Swift's runtime counts only the generic executor as the main executor. Without the hook,
+    /// main actor code fails its isolation check both when JavaScript calls it outside any task and when
+    /// its job runs on the event loop, whose executor differs from the main actor's.
+    private static func installIsMainExecutorHook() {
+        typealias Original = @convention(thin) (UnownedSerialExecutor) -> Bool
+        typealias Hook = @convention(thin) (UnownedSerialExecutor, Original) -> Bool
+        let hook: Hook = { executor, original in
+            // The executor's object is the first word of the runtime's `SerialExecutorRef`.
+            let executorObject = unsafeBitCast(executor, to: (UnsafeMutableRawPointer?, UInt).self).0
+            return executorObject
+                == JavaScriptEventLoop.mainCurrentThread.map { Unmanaged.passUnretained($0).toOpaque() }
+                || executorObject == Unmanaged.passUnretained(JavaScriptEventLoop.shared).toOpaque()
+                || original(executor)
+        }
+        swift_task_isMainExecutor_hook = unsafeBitCast(hook, to: UnsafeMutableRawPointer?.self)
+    }
+
+    public static var mainExecutor: any MainExecutor {
+        if let mainCurrentThread {
+            return mainCurrentThread
+        }
+        let executor = CurrentThread()
+        mainCurrentThread = executor
+        installIsMainExecutorHook()
+        return executor
+    }
+    #else
     public static var mainExecutor: any MainExecutor {
         CurrentThread()
     }
+    #endif
 
     public static var defaultExecutor: any TaskExecutor {
         CurrentThread()

@@ -63,6 +63,9 @@ typedef SWIFT_CC(swift) void (*swift_task_asyncMainDrainQueue_override)(
 SWIFT_EXPORT_FROM(swift_Concurrency)
 extern void *_Nullable swift_task_asyncMainDrainQueue_hook SWIFT_NONISOLATED_UNSAFE;
 
+/// A hook to override whether an executor is the main executor.
+SWIFT_EXPORT_FROM(swift_Concurrency)
+extern void *_Nullable swift_task_isMainExecutor_hook SWIFT_NONISOLATED_UNSAFE;
 
 /// MARK: - thread local storage
 
